@@ -6,17 +6,17 @@ sources:
         meta:
           external_location: "read_csv('data/collisions.csv', header=true)"
         columns:
-          - name: COLLISION_ID
+          - name: collision_id
             description: "Row identifier for the collision record"
-          - name: CRASH DATE
+          - name: crash_date
             description: "Date of the collision"
-          - name: CRASH TIME
+          - name: crash_time
             description: "Time of the collision"
-          - name: LATITUDE
+          - name: latitude
             description: "Latitude of the collision location"
-          - name: LONGITUDE
+          - name: longitude
             description: "Longitude of the collision location"
-          - name: BOROUGH
+          - name: borough
             description: "Borough where the collision occurred"
       - name: street_segments
         meta:
