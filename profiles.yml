@@ -1,0 +1,9 @@
+diced:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: diced.duckdb
+      threads: 4
+      extensions:
+        - spatial
