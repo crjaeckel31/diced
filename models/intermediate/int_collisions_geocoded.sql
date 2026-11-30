@@ -16,7 +16,7 @@ select
     s.roadway_type
 from crashes c -- We alias crashes as c and segments as s. with a cross join you need to distinguish which table each column comes from
 cross join segments s
-where ST_DWithin(c.crash_point, s.geom, 0.001)  -- ~100m in degrees. was too expensive to calculate distance for all segments, so we filter to only those within a reasonable distance first
+where ST_DWithin(c.crash_point, s.geom, {{ var('geocode_radius_deg') }})  -- cheap radius pre-filter: computing exact distance for every crash x segment pair ran out of memory
 qualify row_number() over (
     partition by c.collision_id
     order by ST_Distance(c.crash_point, s.geom) -- rank segments from closest to farthest
