@@ -93,6 +93,10 @@ models:
 
   - name: fct_crash_factors
     description: Junction table linking crashes to contributing factors. One row per (collision, factor) pair. DISTINCT enforces the grain — per-vehicle duplicates from the source are collapsed.
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [collision_id, contributing_factor]
     columns:
       - name: collision_id
         description: FK to stg_collisions. Not all crashes in this table are geocoded — use fct_crashes_enriched for crash-segment joins.
