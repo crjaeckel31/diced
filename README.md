@@ -9,12 +9,15 @@ A dbt + DuckDB analytics engineering project that layers NYC road infrastructure
 ## Quickstart
 
 ```bash
-dbt run        # build all models
-dbt test       # run all schema tests
-dbt docs serve # browse the DAG and column docs at localhost:8080
+pip install dbt-duckdb          # Python 3.9+
+./scripts/download_data.sh      # pulls ~450 MB into data/ (gitignored)
+dbt build --profiles-dir .      # runs all models and all tests (~30 s)
+dbt docs generate --profiles-dir . && dbt docs serve --profiles-dir .   # DAG + column docs
 ```
 
-Requires a `~/.dbt/profiles.yml` pointing at `diced` with a DuckDB target.
+`profiles.yml` is included (DuckDB file `diced.duckdb`, spatial extension). No cloud account or API keys needed.
+
+**Last verified run:** `PASS=70 WARN=4 ERROR=0` (63 data tests, 11 models) on dbt 1.12 / DuckDB 2.0.
 
 ---
 
@@ -22,8 +25,8 @@ Requires a `~/.dbt/profiles.yml` pointing at `diced` with a DuckDB target.
 
 | Dataset | Source |
 |---|---|
-| NYC Motor Vehicle Collisions | NYC Open Data (h9gi-nx95) |
-| NYC Centerline (CSCL) Shapefile | NYC Dept of City Planning |
+| NYC Motor Vehicle Collisions | NYC Open Data (h9gi-nx95), ~2.3M rows; ~2.07M have coordinates |
+| NYC Centerline (CSCL) Shapefile | NYC Open Data (inkn-q76z), ~112K driveable segments |
 | DOT Pavement Condition Index | NYC DOT Open Data |
 
 ---
@@ -58,7 +61,7 @@ stg_pavement (staged but unlinked — see Limitations)
 ## Key Decisions
 
 **`ST_DWithin(..., 0.001)` pre-filter before `ST_Distance`**
-A brute-force cross join between crashes and segments OOM'd at ~50GB. The pre-filter limits candidates to segments within ~111m before computing exact distance.
+A brute-force cross join between crashes and segments OOM'd at ~50GB. The pre-filter limits candidates to segments within 0.001° (~111 m north-south, ~84 m east-west at NYC's latitude) before computing exact distance. The radius is a project var (`geocode_radius_deg`), and a test asserts no match falls outside it. ~99.4% of crashes with coordinates (2,054,983 of 2,068,184) match a segment.
 
 **Decode coded columns in staging; apply business rules in intermediate**
 Staging is a faithful representation of the source with human-readable labels. Filters for driveable road types live in `int_collisions_geocoded` and `dim_street_segments`, not in staging.
@@ -67,10 +70,10 @@ Staging is a faithful representation of the source with human-readable labels. F
 More explicit for a learning context; easier to trace which source column each row came from.
 
 **`fct_crash_factors` uses `DISTINCT` to collapse per-vehicle duplicates**
-NYC's factor columns are per-vehicle — the same factor can appear for multiple vehicles in one crash. Without `DISTINCT`, `count(*)` in reports inflates factor counts by ~7%.
+NYC's factor columns are per-vehicle — the same factor can appear for multiple vehicles in one crash. Without `DISTINCT`, `count(*)` in reports inflates factor counts by ~12% (1,802,169 rows vs 1,614,111 on the current data; reproduce with `analyses/factor_duplicate_inflation.sql`). A `unique_combination_of_columns` test guards the grain.
 
 **Severity score: `(persons_killed × 5) + (persons_injured × 1)`**
-NYC crash data does not distinguish injury severity (incapacitating vs. non-incapacitating). Full KABCO weighting requires five tiers; this is a two-tier approximation. Property-only crashes score 0 and are excluded from corridor rankings.
+NYC crash data does not distinguish injury severity (incapacitating vs. non-incapacitating). Full KABCO weighting requires five tiers; this is a two-tier approximation. Weights live in `dbt_project.yml` and are applied by the `severity_score` macro, which treats null counts as 0. Property-only crashes score 0 and are excluded from corridor rankings.
 
 **Borough excluded from `fct_crashes_enriched`**
 Borough is an attribute of the segment, reachable via `segment_id → dim_street_segments.borough`. Duplicating it on the fact would violate dimensional discipline and relies on a sparse self-reported field in the collision source.
@@ -82,6 +85,8 @@ Borough is an attribute of the segment, reachable via `segment_id → dim_street
 
 ## Assumptions
 
+- `collision_id` is a string hash in the current feed (it was an integer in older extracts), so it is cast to `varchar`.
+- A few source rows have null `persons_injured` (16) / `persons_killed` (28). Staging keeps them as null (those two `not_null` tests are set to `warn`); `severity_score` treats null as 0.
 - Crashes filtered to those with valid lat/lon coordinates in the source. Ungeocoded crashes are excluded from all spatial models.
 - Contributing factors labeled `Unspecified` are excluded — treated as missing, not meaningful.
 - Driveable segments are: `street`, `highway`, `ramp`, `alley`, `driveway`. All other CSCL road types are filtered out.
@@ -125,3 +130,9 @@ Full injury severity breakdown (fatal / incapacitating / non-incapacitating / po
 - Link pavement ratings to segments via spatial or name-based join
 - Incorporate traffic volume data for exposure-based crash rates (crashes per vehicle)
 - Extend `rpt_factor_contributions` to Option A grain: one row per `(speed_limit, bike_lane, road_class, contributing_factor)` for full intersection of attributes
+
+---
+
+## Data refresh
+
+`scripts/download_data.sh` skips files that already exist; delete a file in `data/` to refresh it. Collisions are pulled page-by-page from the SODA API (the one-shot CSV export drops connections), keeping only the columns `stg_collisions` uses. Row counts and the duplicate-inflation figure above will drift as NYC updates the feed.

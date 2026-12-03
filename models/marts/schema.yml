@@ -83,16 +83,24 @@ models:
                 to: ref('dim_street_segments')
                 field: segment_id
       - name: persons_injured
-        description: Total number of persons injured in the crash.
+        description: Total number of persons injured in the crash. Null where the source is unknown.
         tests:
-          - not_null
+          - not_null:
+              config:
+                severity: warn   # known upstream gap, see stg_collisions
       - name: persons_killed
-        description: Total number of persons killed in the crash.
+        description: Total number of persons killed in the crash. Null where the source is unknown.
         tests:
-          - not_null
+          - not_null:
+              config:
+                severity: warn   # known upstream gap, see stg_collisions
 
   - name: fct_crash_factors
     description: Junction table linking crashes to contributing factors. One row per (collision, factor) pair. DISTINCT enforces the grain — per-vehicle duplicates from the source are collapsed.
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [collision_id, contributing_factor]
     columns:
       - name: collision_id
         description: FK to stg_collisions. Not all crashes in this table are geocoded — use fct_crashes_enriched for crash-segment joins.

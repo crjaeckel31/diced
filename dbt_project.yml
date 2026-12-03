@@ -1,34 +1,30 @@
-
-# Name your project! Project names should contain only lowercase characters
-# and underscores. A good package name should reflect your organization's
-# name or the intended use of these models
 name: 'diced'
 version: '1.0.0'
-
-# This setting configures which "profile" dbt uses for this project.
 profile: 'diced'
 
-# These configurations specify where dbt should look for different types of files.
-# The `model-paths` config, for example, states that models in this project can be
-# found in the "models/" directory. You probably won't need to change these!
 model-paths: ["models"]
 analysis-paths: ["analyses"]
 test-paths: ["tests"]
-seed-paths: ["seeds"]
 macro-paths: ["macros"]
-snapshot-paths: ["snapshots"]
 
-clean-targets:         # directories to be removed by `dbt clean`
+clean-targets:
   - "target"
   - "dbt_packages"
 
+vars:
+  # Severity weights used by the severity_score macro (two-tier approximation; see README)
+  killed_weight: 5
+  injured_weight: 1
+  # ST_DWithin pre-filter radius, in degrees (~111 m north-south, ~84 m east-west at NYC's latitude)
+  geocode_radius_deg: 0.001
 
-# Configuring models
-# Full documentation: https://docs.getdbt.com/docs/configuring-models
-
-# In this example config, we tell dbt to build all models in the example/
-# directory as views. These settings can be overridden in the individual model
-# files using the `{{ config(...) }}` macro.
 models:
   diced:
-    # Config indicated by + and applies to all files under models/example/
+    staging:
+      +materialized: view
+    intermediate:
+      +materialized: table   # the spatial join is expensive, so persist it
+    marts:
+      +materialized: table
+    reports:
+      +materialized: table

@@ -4,23 +4,23 @@ sources:
     tables:
       - name: collisions
         meta:
-          external_location: "read_csv_auto('data/Motor_Vehicle_Collisions_-_Crashes_20260411.csv')"
+          external_location: "read_csv('data/collisions.csv', header=true)"
         columns:
-          - name: COLLISION_ID
+          - name: collision_id
             description: "Row identifier for the collision record"
-          - name: CRASH DATE
+          - name: crash_date
             description: "Date of the collision"
-          - name: CRASH TIME
+          - name: crash_time
             description: "Time of the collision"
-          - name: LATITUDE
+          - name: latitude
             description: "Latitude of the collision location"
-          - name: LONGITUDE
+          - name: longitude
             description: "Longitude of the collision location"
-          - name: BOROUGH
+          - name: borough
             description: "Borough where the collision occurred"
       - name: street_segments
         meta:
-          external_location: "ST_Read('data/cscl/geo_export_df9eebea-0e57-4ca2-91e4-9507e8a8e1b4.shp')"
+          external_location: "ST_Read('data/cscl/cscl.shp')"
         columns:
             - name: physicalid
               description: "Unique street segment identifier"
@@ -42,7 +42,7 @@ sources:
               description: "Bike lane type"
       - name: pavement_ratings
         meta:
-          external_location: "read_csv_auto('data/Street_Pavement_Ratings_20260415.csv')"
+          external_location: "read_csv('data/pavement.csv', header=true)"
         columns:
           - name: the_geom
             description: "MULTILINESTRING geometry of the rated street segment"

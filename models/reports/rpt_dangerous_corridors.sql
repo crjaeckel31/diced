@@ -31,7 +31,7 @@ scored as (
     select
         collision_id,
         segment_id,
-        (persons_killed * 5) + (persons_injured * 1) as severity_score
+        {{ severity_score('persons_killed', 'persons_injured') }} as severity_score
     from crashes
 ),
 

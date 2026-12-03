@@ -36,11 +36,17 @@ models:
       - name: factor_5
         description: Contributing factor for vehicle 5.
       - name: persons_injured
+        description: Persons injured. A handful of source rows are null (unknown); severity_score treats null as 0.
         tests:
-          - not_null
+          - not_null:
+              config:
+                severity: warn   # known upstream gap: ~16 null rows in the source
       - name: persons_killed
+        description: Persons killed. A handful of source rows are null (unknown); severity_score treats null as 0.
         tests:
-          - not_null
+          - not_null:
+              config:
+                severity: warn   # known upstream gap: ~28 null rows in the source
 
   - name: stg_street_segments
     description: NYC Centerline (CSCL) street segments with road characteristics made legible. One row per physical segment. Coded fields decoded to readable values.
